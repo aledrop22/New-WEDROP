@@ -18,10 +18,10 @@ USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTM
 # Obey robots.txt rules
 ROBOTSTXT_OBEY = False
 
-# Concorrência (OTIMIZADO PARA VELOCIDADE)
-CONCURRENT_REQUESTS_PER_DOMAIN = 32  # Aumentado para mais velocidade
-CONCURRENT_REQUESTS = 32  # Aumentado para mais velocidade
-DOWNLOAD_DELAY = 0  # Removido delay para máxima velocidade
+# Concorrência (OTIMIZADO PARA ESTABILIDADE)
+CONCURRENT_REQUESTS_PER_DOMAIN = 16  # Reduzido para evitar sobrecarga
+CONCURRENT_REQUESTS = 16  # Reduzido para evitar sobrecarga
+DOWNLOAD_DELAY = 0.5  # Adicionado delay leve para estabilidade
 
 # Timeouts
 DOWNLOAD_TIMEOUT = 60  # Reduzido de 120 para 60 segundos para mais velocidade
@@ -66,9 +66,9 @@ PLAYWRIGHT_LAUNCH_OPTIONS = {
 if sys.platform == "win32":
     PLAYWRIGHT_LAUNCH_OPTIONS["handle_sigint"] = False
 
-# Timeouts/playwright (reduzidos para maior velocidade)
-PLAYWRIGHT_DEFAULT_NAVIGATION_TIMEOUT = 30_000  # 30s (reduzido de 45s)
-PLAYWRIGHT_BROWSER_LAUNCH_TIMEOUT = 30_000  # 30s (reduzido de 60s)
+# Timeouts/playwright (aumentados para estabilidade)
+PLAYWRIGHT_DEFAULT_NAVIGATION_TIMEOUT = 60_000  # 60s (aumentado de 30s)
+PLAYWRIGHT_BROWSER_LAUNCH_TIMEOUT = 60_000  # 60s (aumentado de 30s)
 
 # Limitar contexts/páginas para aumentar velocidade
 PLAYWRIGHT_MAX_CONTEXTS = 8  # Aumentado de 2 para 8 para mais concorrência

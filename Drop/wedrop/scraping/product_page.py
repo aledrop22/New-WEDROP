@@ -35,8 +35,8 @@ READY_SELECTOR = (
 )
 STOCK_TAB_NAME = re.compile("(Valores|Estoque|Saldo)", re.IGNORECASE)
 HISTORY_TAB_NAME = re.compile("Histórico de Estoque", re.IGNORECASE)
-TAB_CONTENT_TIMEOUT_MS = 3000
-_LOAD_TIMEOUT_MS = 12_000
+TAB_CONTENT_TIMEOUT_MS = 5000
+_LOAD_TIMEOUT_MS = 25_000
 _CNPJ_RETRY_WAIT_MS = 1500
 _PRODUCT_LOADED_JS = """() => {
   const filled = (selector) => {
@@ -192,7 +192,7 @@ class ProductReader:
 
     async def _read_once(self, job: ProductJob) -> dict[str, Any] | None:
         page = self._page
-        await page.goto(job.url, wait_until="domcontentloaded")
+        await page.goto(job.url, wait_until="domcontentloaded", timeout=60000)
         await self._wait_for_content()
 
         initial = await self._loaded_snapshot()

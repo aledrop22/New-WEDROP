@@ -12,7 +12,7 @@ from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 from ..config import BASE_URL, BROWSER_SESSION_FILE
 from ..logs import log_progress
 
-LOGIN_TIMEOUT_MS = 30_000
+LOGIN_TIMEOUT_MS = 60_000
 SESSION_EXPIRED_MESSAGE = (
     "A sessão WeDrop expirou durante a coleta. Execute novamente para "
     "autenticar e retomar o mapeamento."
