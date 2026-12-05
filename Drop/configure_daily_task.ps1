@@ -18,7 +18,10 @@ $action = New-ScheduledTaskAction `
     -Execute $pythonPath `
     -Argument "-m wedrop diaria" `
     -WorkingDirectory $projectDir
-$trigger = New-ScheduledTaskTrigger -Daily -At ([datetime]::Today)
+# A cada 2 horas, a partir da meia-noite (00:00, 02:00, ... 22:00), por 10 anos.
+$trigger = New-ScheduledTaskTrigger -Once -At ([datetime]::Today) `
+    -RepetitionInterval (New-TimeSpan -Hours 2) `
+    -RepetitionDuration (New-TimeSpan -Days 3650)
 $principal = New-ScheduledTaskPrincipal `
     -UserId ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) `
     -LogonType Interactive `
@@ -38,6 +41,6 @@ Register-ScheduledTask `
     -Description "Mapeia o catálogo WeDrop, atualiza data.json e sincroniza o SQLite e Supabase." `
     -Force | Out-Null
 
-Write-Output "Tarefa '$taskName' registrada para executar diariamente à meia-noite."
+Write-Output "Tarefa '$taskName' registrada para executar a cada 2 horas (00:00, 02:00, ...)."
 Write-Output "A sessão do usuário deve permanecer iniciada; o computador pode estar bloqueado."
 Write-Output "Logs detalhados: $(Join-Path $projectDir 'logs\scraper_runs.log')"
