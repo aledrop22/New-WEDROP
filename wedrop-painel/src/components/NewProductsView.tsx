@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ExternalLink, Search, Sparkles } from 'lucide-react';
 import { NewProductsData, NewProductWithSales, ProductRecord, ProductStockMonitoring } from '../types/wedrop';
-import { formatCurrency, formatDateTimeBR, formatInt } from '../utils/status';
+import { formatCurrency, formatInt } from '../utils/status';
+import { formatEventDateTime } from '../utils/dates';
 import { SortableTableHeader, nextTableSort, parseSortNumber, sortTableRows, TableSortState } from './SortableTableHeader';
 
 const PERIOD_OPTIONS = [3, 7, 15, 20, 30, 60, 90, 120];
@@ -258,7 +259,7 @@ const ProductRow: React.FC<{
       <div className="mt-1 text-[10px] text-muted">SKU: {product.sku || '—'}</div>
     </td>
     <td className="px-3 py-3">{product.category || '—'}</td>
-    <td className="whitespace-nowrap px-3 py-3">{formatDateTimeBR(product.first_seen_at)}</td>
+    <td className="whitespace-nowrap px-3 py-3">{formatEventDateTime(product.first_seen_at)}</td>
     <td className="px-3 py-3 text-right">{formatInt(product.days_since_first_seen)}</td>
     <td className="px-3 py-3 text-right">
       <span className={product.units_sold_since_first_seen > 0 ? 'font-bold text-blue-500' : 'text-amber-500'}>
@@ -267,7 +268,17 @@ const ProductRow: React.FC<{
           : 'Sem vendas'}
       </span>
     </td>
-    <td className="whitespace-nowrap px-3 py-3">{formatDateTimeBR(product.last_sale_at)}</td>
+    <td className="whitespace-nowrap px-3 py-3">
+      {formatEventDateTime(product.last_sale_at)}
+      {product.last_sale_source === 'reconciliacao_saldo' && (
+        <span
+          className="ml-2 rounded px-1.5 py-0.5 text-[10px] font-bold text-amber-800 bg-amber-100/80 dark:text-amber-300 dark:bg-amber-950/40"
+          title="Venda recuperada pela diferença de saldo (sem horário exato)"
+        >
+          Via Saldo
+        </span>
+      )}
+    </td>
     <td className="whitespace-nowrap px-3 py-3 text-right">{formatCurrency(product.price)}</td>
   </tr>
 );
@@ -381,7 +392,7 @@ const StockMonitoringTable: React.FC<{
                 <td className="px-3 py-3 text-right font-bold">
                   {formatInt(product.unitsSoldLast7Days)} un.
                 </td>
-                <td className="whitespace-nowrap px-3 py-3">{formatDateTimeBR(product.lastSaleAt)}</td>
+                <td className="whitespace-nowrap px-3 py-3">{formatEventDateTime(product.lastSaleAt)}</td>
                 <td className="whitespace-nowrap px-3 py-3 text-right">{formatCurrency(product.price)}</td>
               </tr>
             ))

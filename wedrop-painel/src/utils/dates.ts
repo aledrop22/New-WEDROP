@@ -67,3 +67,41 @@ export function eventDayKey(eventAt: string | null | undefined, eventAtRaw: stri
   const match = RAW_DATE_PATTERN.exec((eventAtRaw || '').trim());
   return match ? `${match[3]}-${match[2]}-${match[1]}` : null;
 }
+
+/**
+ * Início do dia em São Paulo como ISO com offset. São Paulo não usa horário de verão desde 2019,
+ * então -03:00 é fixo; nunca calcule o dia no fuso UTC.
+ */
+export function brtDayStartIso(dayKey: string): string {
+  return `${dayKey}T00:00:00-03:00`;
+}
+
+/** Período dos filtros globais (dias inclusivos) como intervalo [inicio, fim) em ISO. */
+export function periodIsoRange(startKey: string, endKey: string): { inicio: string; fim: string } {
+  return {
+    inicio: brtDayStartIso(startKey),
+    fim: brtDayStartIso(shiftDayKey(endKey, 1)),
+  };
+}
+
+const dayPartsFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: APP_TIME_ZONE,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+/**
+ * Data e hora de uma movimentação no formato DD/MM/AAAA HH:mm (São Paulo).
+ * Usa event_at; se ele faltar, lê a data do texto original do site (DD/MM/AAAA HH:mm:ss).
+ */
+export function formatEventDateTime(eventAt: string | null | undefined, eventAtRaw?: string | null): string {
+  if (eventAt) {
+    const parsed = new Date(eventAt);
+    if (!Number.isNaN(parsed.getTime())) {
+      return `${dayPartsFormatter.format(parsed)} ${clockLabel(parsed)}`;
+    }
+  }
+  const match = /^(\d{2})[/-](\d{2})[/-](\d{4})[ ,]+(\d{2}):(\d{2})/.exec((eventAtRaw || '').trim());
+  return match ? `${match[1]}/${match[2]}/${match[3]} ${match[4]}:${match[5]}` : '—';
+}

@@ -11,9 +11,15 @@ import { DayComparisonView } from './components/DayComparisonView';
 import { NewProductsView } from './components/NewProductsView';
 import { SettingsModal } from './components/SettingsModal';
 import { ProductDetailModal } from './components/ProductDetailModal';
+import { CollectionHealthBanner } from './components/CollectionHealthBanner';
+import { IntegrityDrawer, IntegrityTab } from './components/IntegrityDrawer';
+import { RestockPanel } from './components/RestockPanel';
+import { HourlyShiftAnalytics } from './components/HourlyShiftAnalytics';
 import { dataService } from './services/dataService';
+import { useAnalytics } from './services/analyticsService';
 import { ProductRecord, ThemeId, AccentId, DashboardViewMode, DataSourceConfig } from './types/wedrop';
 import { getLocalDateString, formatDateBR, ACCENT_OPTIONS, THEME_OPTIONS, LAST_THEME_KEYS } from './utils/status';
+import { periodIsoRange } from './utils/dates';
 
 // Versão 2: quem abriu o painel antes continua com o padrão novo (tema preto), não com o antigo salvo.
 const THEME_STORAGE_KEY = 'wedrop_theme_id_v2';
@@ -68,6 +74,8 @@ export function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [selectedProductDetails, setSelectedProductDetails] = useState<ProductRecord | null>(null);
   const [forceWithoutStatusOpen, setForceWithoutStatusOpen] = useState(false);
+  const [isIntegrityOpen, setIsIntegrityOpen] = useState(false);
+  const [integrityTab, setIntegrityTab] = useState<IntegrityTab>('erros');
 
   // Data loading state
   const [isLoading, setIsLoading] = useState(true);
@@ -88,6 +96,10 @@ export function App() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Indicadores do Supabase (saúde da coleta, reposições, erros). Refeitos a cada leitura ou mudança de período.
+  const analyticsPeriod = useMemo(() => periodIsoRange(startDate, endDate), [startDate, endDate]);
+  const analytics = useAnalytics({ ...analyticsPeriod, dias: 30 }, dataVersion);
 
   // 24H Decision Analysis Data (D0 vs D-1)
   const decision24hData = useMemo(() => {
@@ -251,6 +263,19 @@ export function App() {
             </p>
           </div>
 
+          {config.isConnected && (
+            <CollectionHealthBanner
+              saude={analytics.data?.saude ?? null}
+              isLoading={analytics.isLoading}
+              error={analytics.error}
+              onOpenDetails={() => {
+                const readErrors = analytics.data?.erros_leitura.length ?? 0;
+                setIntegrityTab(readErrors > 0 ? 'erros' : 'recuperadas');
+                setIsIntegrityOpen(true);
+              }}
+            />
+          )}
+
           {isLoading && (
             <div className="py-16 text-center text-sm text-muted">Carregando dados do Supabase...</div>
           )}
@@ -284,6 +309,16 @@ export function App() {
                   <WithoutStatusExpander
                     products={productsWithoutStatus}
                     forceOpen={forceWithoutStatusOpen}
+                  />
+                  <HourlyShiftAnalytics
+                    startDate={startDate}
+                    endDate={endDate}
+                    products={dataService.getProductsList()}
+                  />
+                  <RestockPanel
+                    reposicoes={analytics.data?.reposicoes ?? []}
+                    isLoading={analytics.isLoading}
+                    days={30}
                   />
                 </>
               )}
@@ -359,6 +394,15 @@ export function App() {
         eventsCount={dataService.getStockEventsList().length}
         onRefresh={loadData}
         isRefreshing={isRefreshing}
+      />
+
+      {/* Integridade da coleta: erros de leitura e vendas recuperadas por saldo */}
+      <IntegrityDrawer
+        isOpen={isIntegrityOpen}
+        onClose={() => setIsIntegrityOpen(false)}
+        initialTab={integrityTab}
+        readErrors={analytics.data?.erros_leitura ?? []}
+        recoveredSales={analytics.data?.vendas_recuperadas ?? []}
       />
 
       {/* Product Detail Datasheet Modal */}

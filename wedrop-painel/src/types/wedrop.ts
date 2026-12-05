@@ -35,10 +35,17 @@ export interface ProductRecord {
   length: string | null;
   description: string | null;
   number_sales: string | null;
+  /** Saldo numérico vindo da API do WeDrop (availableQuantity). */
+  available_quantity?: number | null;
+  /** Último updatedAt da API: muda a cada venda ou reposição. */
+  api_updated_at?: string | null;
   updated_at: string;
 }
 
 export type EventKind = 'sale' | 'stock_in' | 'other';
+
+/** 'historico' = hora exata do site; 'reconciliacao_saldo' = recuperada pela diferença de saldo. */
+export type EventSource = 'historico' | 'reconciliacao_saldo';
 
 export interface StockEventRecord {
   event_id: string;
@@ -50,6 +57,8 @@ export interface StockEventRecord {
   event_at_raw: string;
   nf_key: string | null;
   recorded_at: string;
+  source?: EventSource | null;
+  scraped_at?: string | null;
 }
 
 export interface ProductStockSnapshot {
@@ -122,6 +131,8 @@ export interface NewProductWithSales extends ProductRecord {
   days_since_first_seen: number;
   units_sold_since_first_seen: number;
   last_sale_at: string | null;
+  /** Origem da última venda: reconciliação aparece com o selo "Via Saldo". */
+  last_sale_source?: EventSource | null;
 }
 
 export interface NewProductsData {
@@ -211,3 +222,97 @@ export type DashboardViewMode =
   | 'day_comparison'
   | 'full_catalog'
   | 'new_products';
+
+// Indicadores vindos de /api/analytics (RPCs do Supabase)
+export type ShiftName = 'Madrugada' | 'Manhã' | 'Tarde' | 'Noite';
+
+export interface AnalyticsResumo {
+  unidades_total: number;
+  unidades_historico: number;
+  unidades_reconciliadas: number;
+  eventos_venda: number;
+  eventos_reconciliados: number;
+  unidades_repostas: number;
+}
+
+export interface AnalyticsHora {
+  hora: number; // 0 a 23, horário de São Paulo
+  unidades: number;
+  vendas: number;
+}
+
+export interface AnalyticsTurno {
+  turno: ShiftName;
+  ordem: number;
+  unidades: number;
+  vendas: number;
+}
+
+export interface AnalyticsReposicao {
+  product_id: string;
+  produto: string;
+  ultima_reposicao: string | null;
+  qtd_reposta: number;
+  vendido_desde_reposicao: number;
+  saldo_atual: number | null;
+  percentual_vendido: number;
+  alto_giro: boolean;
+}
+
+export type RunStatus = 'running' | 'success' | 'partial_error' | 'failed' | 'skipped_locked';
+
+export interface RunHealth {
+  id: number;
+  started_at: string;
+  finished_at: string | null;
+  duration_seconds: number | null;
+  status: RunStatus;
+  total_expected: number;
+  total_processed: number;
+  total_failed: number;
+  total_recovered_on_retry: number;
+  total_reconciled_sales_units: number;
+  total_restocks_detected: number;
+}
+
+export interface SaudeColeta {
+  ultima_coleta: RunHealth | null;
+  erros_abertos: number;
+  produtos_com_erro_aberto: number;
+  estouros_24h: number;
+  unidades_recuperadas_24h: number;
+}
+
+export type ScrapeErrorType =
+  | 'scrape_error'
+  | 'timeout'
+  | 'parse_error'
+  | 'window_overflow_reconciled'
+  | 'stock_mismatch';
+
+export interface ScrapeErrorRecord {
+  id: number;
+  run_id: number | null;
+  product_id: string | null;
+  product_name: string | null;
+  error_type: ScrapeErrorType;
+  error_message: string | null;
+  /** Chaves esperadas: saldo_anterior, saldo_atual, vendas_visiveis, vendas_recuperadas. */
+  details_json: Record<string, unknown> | null;
+  attempts: number;
+  resolved: boolean;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface AnalyticsResponse {
+  resumo: AnalyticsResumo;
+  horas: AnalyticsHora[];
+  turnos: AnalyticsTurno[];
+  reposicoes: AnalyticsReposicao[];
+  saude: SaudeColeta;
+  erros_leitura: ScrapeErrorRecord[];
+  vendas_recuperadas: ScrapeErrorRecord[];
+  avisos: string[];
+  fetched_at: string;
+}

@@ -13,6 +13,7 @@ import {
   NewProductWithSales,
   ProductStockMonitoring,
   ProductStockSnapshot,
+  EventSource,
 } from '../types/wedrop';
 import {
   CATEGORY_NAMES,
@@ -218,7 +219,10 @@ class DataService {
       return [{ product, firstSeenTime, firstSeenDay, age }];
     });
     const firstSeenDays = new Map(cohort.map(({ product, firstSeenDay }) => [product.product_id, firstSeenDay]));
-    const sales = new Map<string, { units: number; lastSaleAt: string | null; lastSaleDay: string | null }>();
+    const sales = new Map<
+      string,
+      { units: number; lastSaleAt: string | null; lastSaleTime: number; lastSaleSource: EventSource | null }
+    >();
 
     for (const event of this.stockEvents) {
       const firstSeenDay = firstSeenDays.get(event.product_id);
@@ -230,16 +234,21 @@ class DataService {
       ) {
         continue;
       }
-      const current = sales.get(event.product_id) || { units: 0, lastSaleAt: null, lastSaleDay: null };
+      const current = sales.get(event.product_id) || {
+        units: 0,
+        lastSaleAt: null,
+        lastSaleTime: Number.NEGATIVE_INFINITY,
+        lastSaleSource: null,
+      };
       const eventTime = event.event_at || event.event_at_raw || null;
+      // Última venda = instante mais recente (não a última linha lida).
+      const parsedTime = eventTime ? Date.parse(eventTime) : Number.NaN;
+      const isLatest = !Number.isNaN(parsedTime) && parsedTime >= current.lastSaleTime;
       sales.set(event.product_id, {
         units: current.units + event.quantity,
-        lastSaleAt: !current.lastSaleDay || event.day >= current.lastSaleDay
-          ? eventTime
-          : current.lastSaleAt,
-        lastSaleDay: !current.lastSaleDay || event.day >= current.lastSaleDay
-          ? event.day
-          : current.lastSaleDay,
+        lastSaleAt: isLatest ? eventTime : current.lastSaleAt,
+        lastSaleTime: isLatest ? parsedTime : current.lastSaleTime,
+        lastSaleSource: isLatest ? event.source ?? 'historico' : current.lastSaleSource,
       });
     }
 
@@ -252,6 +261,7 @@ class DataService {
           days_since_first_seen: age,
           units_sold_since_first_seen: activity?.units || 0,
           last_sale_at: activity?.lastSaleAt || null,
+          last_sale_source: activity?.lastSaleSource ?? null,
         };
       })
       .sort(

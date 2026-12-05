@@ -5,6 +5,8 @@
  */
 
 const FETCH_PAGE_SIZE = 1000;
+// Movimentações antigas não entram no painel: limita a leitura (egress do Supabase gratuito).
+const STOCK_EVENTS_WINDOW_DAYS = 90;
 
 type Row = Record<string, unknown>;
 
@@ -18,7 +20,13 @@ interface ApiResponse {
   setHeader(name: string, value: string): void;
 }
 
-async function fetchTable(baseUrl: string, apiKey: string, table: string, orderKey: string): Promise<Row[]> {
+async function fetchTable(
+  baseUrl: string,
+  apiKey: string,
+  table: string,
+  orderKey: string,
+  extraParams: Record<string, string> = {}
+): Promise<Row[]> {
   const rows: Row[] = [];
   while (true) {
     const params = new URLSearchParams({
@@ -26,6 +34,7 @@ async function fetchTable(baseUrl: string, apiKey: string, table: string, orderK
       order: `${orderKey}.asc`,
       limit: String(FETCH_PAGE_SIZE),
       offset: String(rows.length),
+      ...extraParams,
     });
     const response = await fetch(`${baseUrl}/rest/v1/${table}?${params}`, {
       headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` },
@@ -57,10 +66,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   try {
+    const cutoff = new Date(Date.now() - STOCK_EVENTS_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
     const [categories, products, stockEvents, stockSnapshots] = await Promise.all([
       fetchTable(baseUrl, apiKey, 'wedrop_categories', 'category_url'),
       fetchTable(baseUrl, apiKey, 'wedrop_products', 'product_id'),
-      fetchTable(baseUrl, apiKey, 'wedrop_stock_events', 'event_id'),
+      // event_at nulo (data só do texto do site) continua entrando.
+      fetchTable(baseUrl, apiKey, 'wedrop_stock_events', 'event_id', {
+        or: `(event_at.gte.${cutoff},event_at.is.null)`,
+      }),
       fetchTable(baseUrl, apiKey, 'wedrop_stock_snapshots', 'observation_id'),
     ]);
     // Mesmo tempo de vida do cache do Streamlit (5 min): a Vercel reaproveita a resposta nesse intervalo.
