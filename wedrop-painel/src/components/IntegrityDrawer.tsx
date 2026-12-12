@@ -3,6 +3,10 @@ import { Copy, X, Check } from 'lucide-react';
 import { ScrapeErrorRecord } from '../types/wedrop';
 import { formatEventDateTime } from '../utils/dates';
 import { formatInt } from '../utils/status';
+import { SortableTableHeader, nextTableSort, sortTableRows, TableSortState } from './SortableTableHeader';
+import { TablePagination } from './TablePagination';
+
+const PAGE_SIZE = 20;
 
 export type IntegrityTab = 'erros' | 'recuperadas';
 
@@ -42,6 +46,8 @@ export const IntegrityDrawer: React.FC<IntegrityDrawerProps> = ({
 }) => {
   const [tab, setTab] = useState<IntegrityTab>(initialTab);
   const [copied, setCopied] = useState(false);
+  const [sortState, setSortState] = useState<TableSortState | null>(null);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     if (isOpen) setTab(initialTab);
@@ -59,6 +65,35 @@ export const IntegrityDrawer: React.FC<IntegrityDrawerProps> = ({
   const sortedRecovered = [...recoveredSales].sort(
     (a, b) => toNumber(b, 'vendas_recuperadas') - toNumber(a, 'vendas_recuperadas')
   );
+  const sortedReadErrors = sortTableRows(readErrors, sortState, (row, key) => {
+    switch (key) {
+      case 'id': return row.product_id;
+      case 'name': return row.product_name;
+      case 'reason': return ERROR_LABELS[row.error_type] || row.error_type;
+      case 'created_at': return Date.parse(row.created_at);
+      case 'recovery': return row.resolved ? 'Recuperado' : `Pendente ${row.attempts}`;
+      default: return null;
+    }
+  });
+  const sortedRecoveredSales = sortTableRows(sortedRecovered, sortState, (row, key) => {
+    switch (key) {
+      case 'id': return row.product_id;
+      case 'name': return row.product_name;
+      case 'balance': return toNumber(row, 'saldo_atual') - toNumber(row, 'saldo_anterior');
+      case 'visible_sales': return toNumber(row, 'vendas_visiveis');
+      case 'recovered_sales': return toNumber(row, 'vendas_recuperadas');
+      case 'created_at': return Date.parse(row.created_at);
+      default: return null;
+    }
+  });
+  const readErrorPages = Math.max(1, Math.ceil(sortedReadErrors.length / PAGE_SIZE));
+  const recoveredPages = Math.max(1, Math.ceil(sortedRecoveredSales.length / PAGE_SIZE));
+  const visibleReadErrors = sortedReadErrors.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const visibleRecoveredSales = sortedRecoveredSales.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const handleSort = (key: string) => {
+    setSortState((current) => nextTableSort(current, key));
+    setPage(1);
+  };
 
   const copyIds = async () => {
     const ids = Array.from(new Set(readErrors.map((row) => row.product_id).filter(Boolean))).join('\n');
@@ -73,7 +108,11 @@ export const IntegrityDrawer: React.FC<IntegrityDrawerProps> = ({
   const tabButton = (id: IntegrityTab, label: string, count: number) => (
     <button
       type="button"
-      onClick={() => setTab(id)}
+      onClick={() => {
+        setTab(id);
+        setPage(1);
+        setSortState(null);
+      }}
       className={`px-3 py-2 text-xs font-bold border-b-2 transition-colors ${
         tab === id ? 'border-accent text-theme' : 'border-transparent text-muted hover:text-theme'
       }`}
@@ -125,15 +164,15 @@ export const IntegrityDrawer: React.FC<IntegrityDrawerProps> = ({
                   <table className="min-w-full text-left">
                     <thead className="text-[11px] uppercase text-muted border-b border-theme">
                       <tr>
-                        <th className="px-3 py-2">ID</th>
-                        <th className="px-3 py-2">Nome</th>
-                        <th className="px-3 py-2">Motivo</th>
-                        <th className="px-3 py-2">Horário</th>
-                        <th className="px-3 py-2">Recuperação</th>
+                        <SortableTableHeader sortKey="id" sortState={sortState} onSort={handleSort} className="px-3 py-2">ID</SortableTableHeader>
+                        <SortableTableHeader sortKey="name" sortState={sortState} onSort={handleSort} className="px-3 py-2">Nome</SortableTableHeader>
+                        <SortableTableHeader sortKey="reason" sortState={sortState} onSort={handleSort} className="px-3 py-2">Motivo</SortableTableHeader>
+                        <SortableTableHeader sortKey="created_at" sortState={sortState} onSort={handleSort} className="px-3 py-2">Horário</SortableTableHeader>
+                        <SortableTableHeader sortKey="recovery" sortState={sortState} onSort={handleSort} className="px-3 py-2">Recuperação</SortableTableHeader>
                       </tr>
                     </thead>
                     <tbody>
-                      {readErrors.map((row) => (
+                      {visibleReadErrors.map((row) => (
                         <tr key={row.id} className="border-b border-theme/40">
                           <td className="px-3 py-2 font-mono">{row.product_id || '—'}</td>
                           <td className="px-3 py-2">{row.product_name || '—'}</td>
@@ -157,6 +196,15 @@ export const IntegrityDrawer: React.FC<IntegrityDrawerProps> = ({
                   </table>
                 </div>
               )}
+              {readErrors.length > 0 && (
+                <TablePagination
+                  page={page}
+                  totalPages={readErrorPages}
+                  totalItems={readErrors.length}
+                  onPageChange={setPage}
+                  itemLabel="erros"
+                />
+              )}
             </>
           )}
 
@@ -173,16 +221,16 @@ export const IntegrityDrawer: React.FC<IntegrityDrawerProps> = ({
                   <table className="min-w-full text-left">
                     <thead className="text-[11px] uppercase text-muted border-b border-theme">
                       <tr>
-                        <th className="px-3 py-2">ID</th>
-                        <th className="px-3 py-2">Nome</th>
-                        <th className="px-3 py-2">Saldo anterior → atual</th>
-                        <th className="px-3 py-2 text-right">Vendas no histórico</th>
-                        <th className="px-3 py-2 text-right">Vendas recuperadas</th>
-                        <th className="px-3 py-2">Horário</th>
+                        <SortableTableHeader sortKey="id" sortState={sortState} onSort={handleSort} className="px-3 py-2">ID</SortableTableHeader>
+                        <SortableTableHeader sortKey="name" sortState={sortState} onSort={handleSort} className="px-3 py-2">Nome</SortableTableHeader>
+                        <SortableTableHeader sortKey="balance" sortState={sortState} onSort={handleSort} className="px-3 py-2">Saldo anterior → atual</SortableTableHeader>
+                        <SortableTableHeader sortKey="visible_sales" sortState={sortState} onSort={handleSort} align="right" className="px-3 py-2">Vendas no histórico</SortableTableHeader>
+                        <SortableTableHeader sortKey="recovered_sales" sortState={sortState} onSort={handleSort} align="right" className="px-3 py-2">Vendas recuperadas</SortableTableHeader>
+                        <SortableTableHeader sortKey="created_at" sortState={sortState} onSort={handleSort} className="px-3 py-2">Horário</SortableTableHeader>
                       </tr>
                     </thead>
                     <tbody>
-                      {sortedRecovered.map((row) => (
+                      {visibleRecoveredSales.map((row) => (
                         <tr key={row.id} className="border-b border-theme/40">
                           <td className="px-3 py-2 font-mono">{row.product_id || '—'}</td>
                           <td className="px-3 py-2">{row.product_name || '—'}</td>
@@ -197,6 +245,15 @@ export const IntegrityDrawer: React.FC<IntegrityDrawerProps> = ({
                     </tbody>
                   </table>
                 </div>
+              )}
+              {sortedRecoveredSales.length > 0 && (
+                <TablePagination
+                  page={page}
+                  totalPages={recoveredPages}
+                  totalItems={sortedRecoveredSales.length}
+                  onPageChange={setPage}
+                  itemLabel="vendas recuperadas"
+                />
               )}
             </>
           )}

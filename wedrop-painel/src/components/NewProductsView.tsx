@@ -4,6 +4,7 @@ import { NewProductsData, NewProductWithSales, ProductRecord, ProductStockMonito
 import { formatCurrency, formatInt } from '../utils/status';
 import { formatEventDateTime } from '../utils/dates';
 import { SortableTableHeader, nextTableSort, parseSortNumber, sortTableRows, TableSortState } from './SortableTableHeader';
+import { TablePagination } from './TablePagination';
 
 const PERIOD_OPTIONS = [3, 7, 15, 20, 30, 60, 90, 120];
 const PAGE_SIZE = 20;
@@ -290,6 +291,7 @@ const StockMonitoringTable: React.FC<{
   const [filter, setFilter] = useState<'all' | 'unavailable' | 'returned' | 'declining' | 'no_sales'>('all');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [sortState, setSortState] = useState<TableSortState | null>(null);
   const matchingProducts = useMemo(() => {
     const search = query.trim().toLocaleLowerCase('pt-BR');
     return products.filter((product) => {
@@ -301,8 +303,24 @@ const StockMonitoringTable: React.FC<{
         .some((value) => value.toLocaleLowerCase('pt-BR').includes(search));
     });
   }, [products, filter, query]);
-  const totalPages = Math.max(1, Math.ceil(matchingProducts.length / PAGE_SIZE));
-  const visibleProducts = matchingProducts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const sortedProducts = sortTableRows(matchingProducts, sortState, (product, key) => {
+    switch (key) {
+      case 'name': return product.name;
+      case 'category': return product.category;
+      case 'situation': return product.situation;
+      case 'stock_change': return (product.currentStock ?? 0) - (product.previousStock ?? 0);
+      case 'units_sold': return product.unitsSoldLast7Days;
+      case 'last_sale': return product.lastSaleAt ? Date.parse(product.lastSaleAt) : null;
+      case 'price': return parseSortNumber(product.price);
+      default: return null;
+    }
+  });
+  const totalPages = Math.max(1, Math.ceil(sortedProducts.length / PAGE_SIZE));
+  const visibleProducts = sortedProducts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const handleSort = (key: string) => {
+    setSortState((current) => nextTableSort(current, key));
+    setPage(1);
+  };
 
   return (
   <div className="overflow-hidden rounded-xl border border-theme bg-card">
@@ -345,13 +363,13 @@ const StockMonitoringTable: React.FC<{
       <table className="w-full min-w-[900px] text-left text-xs">
         <thead className="border-b border-theme bg-card-secondary uppercase text-muted">
           <tr>
-            <th className="px-4 py-3">Produto</th>
-            <th className="px-3 py-3">Categoria</th>
-            <th className="px-3 py-3">Situação</th>
-            <th className="px-3 py-3 text-right">Saldo início → atual</th>
-            <th className="px-3 py-3 text-right">Vendas · 7 dias</th>
-            <th className="px-3 py-3">Última venda</th>
-            <th className="px-3 py-3 text-right">Preço</th>
+            <SortableTableHeader sortKey="name" sortState={sortState} onSort={handleSort} className="px-4 py-3">Produto</SortableTableHeader>
+            <SortableTableHeader sortKey="category" sortState={sortState} onSort={handleSort} className="px-3 py-3">Categoria</SortableTableHeader>
+            <SortableTableHeader sortKey="situation" sortState={sortState} onSort={handleSort} className="px-3 py-3">Situação</SortableTableHeader>
+            <SortableTableHeader sortKey="stock_change" sortState={sortState} onSort={handleSort} align="right" className="px-3 py-3">Saldo início → atual</SortableTableHeader>
+            <SortableTableHeader sortKey="units_sold" sortState={sortState} onSort={handleSort} align="right" className="px-3 py-3">Vendas · 7 dias</SortableTableHeader>
+            <SortableTableHeader sortKey="last_sale" sortState={sortState} onSort={handleSort} className="px-3 py-3">Última venda</SortableTableHeader>
+            <SortableTableHeader sortKey="price" sortState={sortState} onSort={handleSort} align="right" className="px-3 py-3">Preço</SortableTableHeader>
           </tr>
         </thead>
         <tbody className="divide-y divide-theme text-theme">
@@ -400,28 +418,13 @@ const StockMonitoringTable: React.FC<{
         </tbody>
       </table>
     </div>
-    <div className="flex items-center justify-between border-t border-theme px-4 py-3 text-xs text-muted">
-      <span>{formatInt(matchingProducts.length)} produtos monitorados</span>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          disabled={page <= 1}
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
-          className="rounded border border-theme px-2.5 py-1 disabled:opacity-40"
-        >
-          Anterior
-        </button>
-        <span>{page} / {totalPages}</span>
-        <button
-          type="button"
-          disabled={page >= totalPages}
-          onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-          className="rounded border border-theme px-2.5 py-1 disabled:opacity-40"
-        >
-          Próxima
-        </button>
-      </div>
-    </div>
+    <TablePagination
+      page={page}
+      totalPages={totalPages}
+      totalItems={matchingProducts.length}
+      onPageChange={setPage}
+      itemLabel="produtos monitorados"
+    />
   </div>
   );
 };

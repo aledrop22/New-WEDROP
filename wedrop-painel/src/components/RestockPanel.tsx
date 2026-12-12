@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { PackagePlus, Flame } from 'lucide-react';
 import { AnalyticsReposicao } from '../types/wedrop';
 import { formatEventDateTime } from '../utils/dates';
 import { formatInt } from '../utils/status';
+import { SortableTableHeader, nextTableSort, sortTableRows, TableSortState } from './SortableTableHeader';
+import { TablePagination } from './TablePagination';
+
+const PAGE_SIZE = 20;
 
 interface RestockPanelProps {
   reposicoes: AnalyticsReposicao[];
@@ -14,6 +18,26 @@ interface RestockPanelProps {
 export const FAST_SELLING_PERCENT = 50;
 
 export const RestockPanel: React.FC<RestockPanelProps> = ({ reposicoes, isLoading, days }) => {
+  const [sortState, setSortState] = useState<TableSortState | null>(null);
+  const [page, setPage] = useState(1);
+  const sortedReposicoes = sortTableRows(reposicoes, sortState, (row, key) => {
+    switch (key) {
+      case 'product': return row.produto;
+      case 'restocked_at': return row.ultima_reposicao ? Date.parse(row.ultima_reposicao) : null;
+      case 'quantity': return row.qtd_reposta;
+      case 'sold': return row.vendido_desde_reposicao;
+      case 'balance': return row.saldo_atual;
+      case 'percent': return row.percentual_vendido;
+      default: return null;
+    }
+  });
+  const totalPages = Math.max(1, Math.ceil(sortedReposicoes.length / PAGE_SIZE));
+  const visibleReposicoes = sortedReposicoes.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const handleSort = (key: string) => {
+    setSortState((current) => nextTableSort(current, key));
+    setPage(1);
+  };
+
   return (
     <div className="bg-card p-5 rounded-xl border border-theme shadow-2xs mb-8">
       <div className="mb-4">
@@ -31,20 +55,21 @@ export const RestockPanel: React.FC<RestockPanelProps> = ({ reposicoes, isLoadin
           {isLoading ? 'Carregando reposições...' : `Nenhuma reposição detectada nos últimos ${days} dias.`}
         </div>
       ) : (
+        <div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-xs">
             <thead className="text-[11px] uppercase text-muted border-b border-theme">
               <tr>
-                <th className="px-3 py-2">Produto</th>
-                <th className="px-3 py-2">Reposição em</th>
-                <th className="px-3 py-2 text-right">Qtd reposta</th>
-                <th className="px-3 py-2 text-right">Vendidos após reposição</th>
-                <th className="px-3 py-2 text-right">Saldo atual</th>
-                <th className="px-3 py-2 min-w-[160px]">% do lote vendido</th>
+                <SortableTableHeader sortKey="product" sortState={sortState} onSort={handleSort} className="px-3 py-2">Produto</SortableTableHeader>
+                <SortableTableHeader sortKey="restocked_at" sortState={sortState} onSort={handleSort} className="px-3 py-2">Reposição em</SortableTableHeader>
+                <SortableTableHeader sortKey="quantity" sortState={sortState} onSort={handleSort} align="right" className="px-3 py-2">Qtd reposta</SortableTableHeader>
+                <SortableTableHeader sortKey="sold" sortState={sortState} onSort={handleSort} align="right" className="px-3 py-2">Vendidos após reposição</SortableTableHeader>
+                <SortableTableHeader sortKey="balance" sortState={sortState} onSort={handleSort} align="right" className="px-3 py-2">Saldo atual</SortableTableHeader>
+                <SortableTableHeader sortKey="percent" sortState={sortState} onSort={handleSort} className="px-3 py-2 min-w-[160px]">% do lote vendido</SortableTableHeader>
               </tr>
             </thead>
             <tbody>
-              {reposicoes.map((row) => {
+              {visibleReposicoes.map((row) => {
                 const percent = Math.min(100, Math.max(0, row.percentual_vendido));
                 const fast = row.alto_giro || percent >= FAST_SELLING_PERCENT;
                 return (
@@ -83,6 +108,14 @@ export const RestockPanel: React.FC<RestockPanelProps> = ({ reposicoes, isLoadin
               })}
             </tbody>
           </table>
+        </div>
+        <TablePagination
+          page={page}
+          totalPages={totalPages}
+          totalItems={reposicoes.length}
+          onPageChange={setPage}
+          itemLabel="reposições"
+        />
         </div>
       )}
     </div>

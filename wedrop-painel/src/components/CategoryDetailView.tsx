@@ -42,7 +42,7 @@ export const CategoryDetailView: React.FC<CategoryDetailViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
   const [sortState, setSortState] = useState<TableSortState | null>(null);
-  const pageSize = 15;
+  const pageSize = 20;
 
   const filteredProducts = products.filter((p) => {
     if (statusFilter === 'Disponível' && p.status_bucket !== 'Ativos') {

@@ -16,6 +16,7 @@ interface SortableTableHeaderProps {
   onSort: (key: string) => void;
   className?: string;
   align?: 'left' | 'center' | 'right';
+  title?: string;
   children: React.ReactNode;
 }
 
@@ -25,6 +26,7 @@ export const SortableTableHeader: React.FC<SortableTableHeaderProps> = ({
   onSort,
   className = '',
   align = 'left',
+  title,
   children,
 }) => {
   const active = sortState?.key === sortKey;
@@ -48,7 +50,7 @@ export const SortableTableHeader: React.FC<SortableTableHeaderProps> = ({
         : 'text-left';
 
   return (
-    <th className={className} aria-sort={ariaSort}>
+    <th className={className} aria-sort={ariaSort} title={title}>
       <button
         type="button"
         onClick={() => onSort(sortKey)}

@@ -3,6 +3,9 @@ import { AlertCircle, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react'
 import { ProductRecord } from '../types/wedrop';
 import { formatInt, WITHOUT_STATUS_HELP, formatDateTimeBR } from '../utils/status';
 import { SortableTableHeader, nextTableSort, parseSortNumber, sortTableRows, TableSortState } from './SortableTableHeader';
+import { TablePagination } from './TablePagination';
+
+const PAGE_SIZE = 20;
 
 interface WithoutStatusExpanderProps {
   products: ProductRecord[];
@@ -15,10 +18,14 @@ export const WithoutStatusExpander: React.FC<WithoutStatusExpanderProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(forceOpen);
   const [sortState, setSortState] = useState<TableSortState | null>(null);
+  const [page, setPage] = useState(1);
 
   if (products.length === 0) return null;
 
-  const handleSort = (key: string) => setSortState((current) => nextTableSort(current, key));
+  const handleSort = (key: string) => {
+    setSortState((current) => nextTableSort(current, key));
+    setPage(1);
+  };
   const sortedProducts = sortTableRows(products, sortState, (product, key) => {
     switch (key) {
       case 'id': return parseSortNumber(product.product_id);
@@ -30,6 +37,8 @@ export const WithoutStatusExpander: React.FC<WithoutStatusExpanderProps> = ({
       default: return null;
     }
   });
+  const totalPages = Math.max(1, Math.ceil(sortedProducts.length / PAGE_SIZE));
+  const visibleProducts = sortedProducts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="mb-6 border border-amber-300 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20 rounded-lg overflow-hidden shadow-2xs">
@@ -70,7 +79,7 @@ export const WithoutStatusExpander: React.FC<WithoutStatusExpanderProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-theme text-theme">
-                {sortedProducts.map((p) => (
+                {visibleProducts.map((p) => (
                   <tr key={p.product_id} className="hover-bg">
                     <td className="px-3 py-2 font-mono text-[11px] text-muted">{p.product_id}</td>
                     <td className="px-3 py-2 font-medium text-theme max-w-xs truncate" title={p.name}>
@@ -96,6 +105,13 @@ export const WithoutStatusExpander: React.FC<WithoutStatusExpanderProps> = ({
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={page}
+            totalPages={totalPages}
+            totalItems={products.length}
+            onPageChange={setPage}
+            itemLabel="produtos"
+          />
         </div>
       )}
     </div>

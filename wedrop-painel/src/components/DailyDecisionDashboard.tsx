@@ -28,6 +28,10 @@ import {
 import { Decision24hData } from '../services/dataService';
 import { Product24hStats, ProductRecord } from '../types/wedrop';
 import { formatInt } from '../utils/status';
+import { SortableTableHeader, nextTableSort, parseSortNumber, sortTableRows, TableSortState } from './SortableTableHeader';
+import { TablePagination } from './TablePagination';
+
+const TABLE_PAGE_SIZE = 20;
 
 interface DailyDecisionDashboardProps {
   decisionData: Decision24hData;
@@ -52,6 +56,9 @@ export const DailyDecisionDashboard: React.FC<DailyDecisionDashboardProps> = ({
   // Second Business Model View Toggle
   const [rankingModel, setRankingModel] = useState<'comparativo_grafico' | 'oportunidades_loja'>('comparativo_grafico');
   const [copiedSku, setCopiedSku] = useState<string | null>(null);
+  const [categorySortState, setCategorySortState] = useState<TableSortState | null>(null);
+  const [categoryPage, setCategoryPage] = useState(1);
+  const [productSortState, setProductSortState] = useState<TableSortState | null>(null);
 
   const handleCopySku = (sku: string) => {
     navigator.clipboard.writeText(sku);
@@ -81,6 +88,37 @@ export const DailyDecisionDashboard: React.FC<DailyDecisionDashboardProps> = ({
     return { ...c, ...counts, percent };
   });
   const categoriesWithSalesToday = categoryRanking.filter((c) => c.salesToday > 0).length;
+  const sortedCategoryRanking = sortTableRows(categoryRanking, categorySortState, (category, key) => {
+    switch (key) {
+      case 'name': return category.name;
+      case 'sold_yesterday': return category.soldYesterday;
+      case 'sold_today': return category.soldToday;
+      case 'sales_yesterday': return category.salesYesterday;
+      case 'sales_today': return category.salesToday;
+      case 'sales_diff': return category.salesDiff;
+      case 'restock_today': return category.restockToday;
+      default: return null;
+    }
+  });
+  const totalCategoryPages = Math.max(1, Math.ceil(sortedCategoryRanking.length / TABLE_PAGE_SIZE));
+  const visibleCategories = sortedCategoryRanking.slice((categoryPage - 1) * TABLE_PAGE_SIZE, categoryPage * TABLE_PAGE_SIZE);
+  const sortedTopProducts = sortTableRows(top20Products, productSortState, (product, key) => {
+    switch (key) {
+      case 'name': return product.name;
+      case 'category': return product.category;
+      case 'price': return parseSortNumber(product.price);
+      case 'sales_today': return product.salesToday;
+      case 'sales_yesterday': return product.salesYesterday;
+      case 'sales_diff': return product.salesDiff;
+      case 'status': return product.isTrending ? 'Em Alta' : product.isReactivated ? 'Reativado' : 'Estável';
+      default: return null;
+    }
+  });
+  const handleCategorySort = (key: string) => {
+    setCategorySortState((current) => nextTableSort(current, key));
+    setCategoryPage(1);
+  };
+  const handleProductSort = (key: string) => setProductSortState((current) => nextTableSort(current, key));
 
   // Destaques: o que realmente está vendendo (nos dois dias), o que só saiu hoje e o que só saiu ontem
   const bothDaysAll = soldProducts
@@ -332,7 +370,7 @@ export const DailyDecisionDashboard: React.FC<DailyDecisionDashboardProps> = ({
           <div>
             <h3 className="text-base font-bold text-theme">Categorias: vendas de ontem × hoje</h3>
             <p className="text-xs text-muted">
-              Produtos que venderam conta itens distintos com ao menos uma venda; vendas soma as unidades. Ontem e hoje consideram movimentações até o mesmo horário de corte. Categorias sem venda ficam zeradas e a ordem por vendas de hoje é fixa.
+              Produtos que venderam conta itens distintos com ao menos uma venda; vendas soma as unidades. Ontem e hoje consideram movimentações até o mesmo horário de corte. Clique nos títulos para ordenar as categorias.
             </p>
           </div>
         </div>
@@ -342,24 +380,24 @@ export const DailyDecisionDashboard: React.FC<DailyDecisionDashboardProps> = ({
             <thead className="bg-card-secondary text-muted uppercase font-semibold border-b border-theme">
               <tr>
                 <th className="px-3 py-2.5 text-center w-12">#</th>
-                <th className="px-3.5 py-2.5">Categoria</th>
-                <th title="Quantidade de produtos distintos com pelo menos uma venda no período." className="px-3 py-2.5 text-right">Produtos que venderam ontem</th>
-                <th title="Quantidade de produtos distintos com pelo menos uma venda no período." className="px-3 py-2.5 text-right">Produtos que venderam hoje</th>
-                <th title="Soma das unidades vendidas no período." className="px-3 py-2.5 text-right text-muted">Vendas ontem</th>
-                <th title="Soma das unidades vendidas no período." className="px-3 py-2.5 text-right font-bold text-accent">Vendas hoje</th>
-                <th className="px-3 py-2.5 text-right">Variação</th>
-                <th className="px-3 py-2.5 text-right text-blue-600 dark:text-blue-400">Reposição hoje</th>
+                <SortableTableHeader sortKey="name" sortState={categorySortState} onSort={handleCategorySort} className="px-3.5 py-2.5">Categoria</SortableTableHeader>
+                <SortableTableHeader sortKey="sold_yesterday" sortState={categorySortState} onSort={handleCategorySort} align="right" className="px-3 py-2.5" title="Quantidade de produtos distintos com pelo menos uma venda no período.">Produtos que venderam ontem</SortableTableHeader>
+                <SortableTableHeader sortKey="sold_today" sortState={categorySortState} onSort={handleCategorySort} align="right" className="px-3 py-2.5" title="Quantidade de produtos distintos com pelo menos uma venda no período.">Produtos que venderam hoje</SortableTableHeader>
+                <SortableTableHeader sortKey="sales_yesterday" sortState={categorySortState} onSort={handleCategorySort} align="right" className="px-3 py-2.5 text-muted" title="Soma das unidades vendidas no período.">Vendas ontem</SortableTableHeader>
+                <SortableTableHeader sortKey="sales_today" sortState={categorySortState} onSort={handleCategorySort} align="right" className="px-3 py-2.5 font-bold text-accent" title="Soma das unidades vendidas no período.">Vendas hoje</SortableTableHeader>
+                <SortableTableHeader sortKey="sales_diff" sortState={categorySortState} onSort={handleCategorySort} align="right" className="px-3 py-2.5">Variação</SortableTableHeader>
+                <SortableTableHeader sortKey="restock_today" sortState={categorySortState} onSort={handleCategorySort} align="right" className="px-3 py-2.5 text-blue-600 dark:text-blue-400">Reposição hoje</SortableTableHeader>
                 <th className="px-3 py-2.5 text-center">Ação</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-theme text-theme">
-              {categoryRanking.map((c, idx) => {
+              {visibleCategories.map((c, idx) => {
                 const isUp = c.salesDiff > 0;
                 const isDown = c.salesDiff < 0;
 
                 return (
                   <tr key={c.name} className="hover-bg transition-colors">
-                    <td className="px-3 py-2.5 text-center font-bold text-muted">{idx + 1}º</td>
+                    <td className="px-3 py-2.5 text-center font-bold text-muted">{(categoryPage - 1) * TABLE_PAGE_SIZE + idx + 1}º</td>
                     <td className="px-3.5 py-2.5 font-bold text-theme whitespace-nowrap">{c.name}</td>
                     <td className="px-3 py-2.5 text-right text-muted">{formatInt(c.soldYesterday)}</td>
                     <td className="px-3 py-2.5 text-right font-bold text-theme">{formatInt(c.soldToday)}</td>
@@ -398,6 +436,13 @@ export const DailyDecisionDashboard: React.FC<DailyDecisionDashboardProps> = ({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={categoryPage}
+          totalPages={totalCategoryPages}
+          totalItems={categoryRanking.length}
+          onPageChange={setCategoryPage}
+          itemLabel="categorias"
+        />
       </div>
 
       {/* Destaques: o que está vendendo de verdade (ontem e hoje) */}
@@ -508,18 +553,18 @@ export const DailyDecisionDashboard: React.FC<DailyDecisionDashboardProps> = ({
                 <thead className="bg-card-secondary text-muted uppercase font-semibold border-b border-theme">
                   <tr>
                     <th className="px-3 py-2.5 text-center w-12">#</th>
-                    <th className="px-3.5 py-2.5">Produto</th>
-                    <th className="px-3 py-2.5">Categoria</th>
-                    <th className="px-3 py-2.5">Preço</th>
-                    <th className="px-3 py-2.5 text-right font-bold text-accent">Vendas 24h</th>
-                    <th className="px-3 py-2.5 text-right text-muted">Ontem</th>
-                    <th className="px-3 py-2.5 text-right">Variação</th>
-                    <th className="px-3 py-2.5 text-center">Status / Tag</th>
+                    <SortableTableHeader sortKey="name" sortState={productSortState} onSort={handleProductSort} className="px-3.5 py-2.5">Produto</SortableTableHeader>
+                    <SortableTableHeader sortKey="category" sortState={productSortState} onSort={handleProductSort} className="px-3 py-2.5">Categoria</SortableTableHeader>
+                    <SortableTableHeader sortKey="price" sortState={productSortState} onSort={handleProductSort} className="px-3 py-2.5">Preço</SortableTableHeader>
+                    <SortableTableHeader sortKey="sales_today" sortState={productSortState} onSort={handleProductSort} align="right" className="px-3 py-2.5 font-bold text-accent">Vendas 24h</SortableTableHeader>
+                    <SortableTableHeader sortKey="sales_yesterday" sortState={productSortState} onSort={handleProductSort} align="right" className="px-3 py-2.5 text-muted">Ontem</SortableTableHeader>
+                    <SortableTableHeader sortKey="sales_diff" sortState={productSortState} onSort={handleProductSort} align="right" className="px-3 py-2.5">Variação</SortableTableHeader>
+                    <SortableTableHeader sortKey="status" sortState={productSortState} onSort={handleProductSort} align="center" className="px-3 py-2.5">Status / Tag</SortableTableHeader>
                     <th className="px-3 py-2.5 text-center">Ação Loja</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-theme text-theme">
-                  {top20Products.map((p, idx) => {
+                  {sortedTopProducts.map((p, idx) => {
                     const isPositive = p.salesDiff >= 0;
 
                     return (
