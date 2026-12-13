@@ -59,7 +59,7 @@ export const SortableTableHeader: React.FC<SortableTableHeaderProps> = ({
         className={`inline-flex w-full items-center gap-1 hover:text-theme focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${alignment}`}
       >
         <span>{children}</span>
-        <Icon aria-hidden="true" className={`h-3 w-3 shrink-0 ${active ? 'text-accent' : 'opacity-50'}`} />
+        <Icon aria-hidden="true" className={`h-3 w-3 shrink-0 ${active ? 'text-accent' : 'text-muted opacity-80'}`} />
       </button>
     </th>
   );
