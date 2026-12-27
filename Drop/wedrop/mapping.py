@@ -228,6 +228,8 @@ def _sync_supabase_outbox(repository: SalesRepository, supabase: SupabaseReposit
                 )
             elif upload["kind"] == "stock_snapshots":
                 supabase.save_stock_snapshots(payload["snapshots"])
+            elif upload["kind"] == "stock_events":
+                supabase.save_stock_events(payload["events"])
             else:
                 raise RuntimeError(f"Tipo de envio ao Supabase desconhecido: {upload['kind']}")
             repository.remove_supabase_upload(upload["id"])

@@ -219,6 +219,9 @@ class SalesRepository:
     def enqueue_supabase_stock_snapshots(self, snapshots: list[dict[str, Any]]) -> None:
         self._enqueue_supabase("stock_snapshots", {"snapshots": snapshots})
 
+    def enqueue_supabase_stock_events(self, events: list[dict[str, Any]]) -> None:
+        self._enqueue_supabase("stock_events", {"events": events})
+
     def enqueue_supabase_category(
         self, category: dict[str, Any], mapped_products: int, captured_at: str
     ) -> None:
@@ -298,6 +301,9 @@ class SalesRepository:
             events,
         )
         self.connection.commit()
+        # Enfileirar eventos de estoque para envio ao Supabase
+        if events:
+            self.enqueue_supabase_stock_events(events)
 
     def save_stock_snapshots(self, snapshots: list[dict[str, Any]]) -> None:
         if not snapshots:

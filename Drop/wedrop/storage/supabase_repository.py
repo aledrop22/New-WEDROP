@@ -11,7 +11,6 @@ import requests
 
 from ..config import load_environment
 from .fields import FIRST_SEEN_FIELD, NULLABLE_TIMESTAMP_FIELDS, PRICE_ALERT_FIELD, PRODUCT_DATA_FIELDS
-from .stock_events import make_event_records
 
 CHUNK_SIZE = 200
 FETCH_PAGE_SIZE = 1000
@@ -167,16 +166,13 @@ class SupabaseRepository:
                 row[FIRST_SEEN_FIELD] = product.get(FIRST_SEEN_FIELD) or captured_at
             row["updated_at"] = captured_at
             product_rows.append(row)
-        events_by_id = {
-            event["event_id"]: event
-            for product in products
-            for event in make_event_records(product, captured_at)
-        }
         self._upsert("wedrop_products", product_rows, "product_id")
-        self._upsert("wedrop_stock_events", list(events_by_id.values()), "event_id")
 
     def save_stock_snapshots(self, snapshots: list[dict[str, Any]]) -> None:
         self._upsert("wedrop_stock_snapshots", snapshots, "observation_id")
+
+    def save_stock_events(self, events: list[dict[str, Any]]) -> None:
+        self._upsert("wedrop_stock_events", events, "event_id")
 
     def delete_stock_snapshots_before(self, cutoff: str) -> None:
         response = self.session.delete(

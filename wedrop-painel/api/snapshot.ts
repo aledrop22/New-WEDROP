@@ -76,8 +76,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }),
       fetchTable(baseUrl, apiKey, 'wedrop_stock_snapshots', 'observation_id'),
     ]);
-    // Mesmo tempo de vida do cache do Streamlit (5 min): a Vercel reaproveita a resposta nesse intervalo.
-    res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=60');
+    // Cache de 60s para que os dados da coleta das 10h apareçam rápido no painel.
+    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=30');
     res.status(200).json({
       categories,
       products,

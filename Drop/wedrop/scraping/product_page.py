@@ -36,7 +36,7 @@ READY_SELECTOR = (
 STOCK_TAB_NAME = re.compile("(Valores|Estoque|Saldo)", re.IGNORECASE)
 HISTORY_TAB_NAME = re.compile("Histórico de Estoque", re.IGNORECASE)
 TAB_CONTENT_TIMEOUT_MS = 5000
-_LOAD_TIMEOUT_MS = 25_000
+_LOAD_TIMEOUT_MS = 60_000
 _CNPJ_RETRY_WAIT_MS = 1500
 _PRODUCT_LOADED_JS = """() => {
   const filled = (selector) => {
